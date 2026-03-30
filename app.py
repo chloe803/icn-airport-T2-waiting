@@ -37,18 +37,6 @@ def format_error(x):
     sign = "+" if x > 0 else ""
     return f"{sign}{round(x, 2)}분"
 
-def get_level(x):
-    if pd.isna(x):
-        return "-"
-    if x < 10:
-        return "원활"
-    elif x < 20:
-        return "보통"
-    elif x < 30:
-        return "혼잡"
-    else:
-        return "매우 혼잡"
-
 st.title("🛫 인천공항 대기시간 예측 서비스")
 st.markdown("대기행렬이론 기반 실제 대기시간 계산 + XGBoost 기반 예측")
 
@@ -93,19 +81,18 @@ col3.metric("평균 절대오차", format_time(filtered["abs_error"].mean()))
 
 if not filtered.empty:
     top_area = filtered.sort_values("pred", ascending=False).iloc[0]
-    col4.metric("최대 혼잡 구역", top_area["area"])
+    col4.metric("최대 대기 구역", top_area["area"])
 else:
-    col4.metric("최대 혼잡 구역", "-")
+    col4.metric("최대 대기 구역", "-")
 
 result = filtered.copy()
 result["실제 대기시간"] = result["waiting_time"].apply(format_time)
 result["예측 대기시간"] = result["pred"].apply(format_time)
 result["오차"] = result["error"].apply(format_error)
 result["절대오차"] = result["abs_error"].apply(format_time)
-result["혼잡도"] = result["pred"].apply(get_level)
 
 result = result.rename(columns={"area": "구역"})
-result = result[["구역", "실제 대기시간", "예측 대기시간", "오차", "절대오차", "혼잡도"]]
+result = result[["구역", "실제 대기시간", "예측 대기시간", "오차", "절대오차"]]
 
 st.markdown("### 📊 구역별 대기시간")
 st.dataframe(result, use_container_width=True, hide_index=True)
