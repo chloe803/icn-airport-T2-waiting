@@ -10,7 +10,7 @@ st.title("✈️ 인천공항 구역별 대기시간 예측")
 df = pd.read_csv("streamlit_service_data.csv")
 
 # ----------------------------
-# 날짜
+# 날짜 (절대 건드리지 않음 🔥)
 # ----------------------------
 df["date"] = df["date"].astype(str)
 
@@ -47,20 +47,16 @@ else:
     # 음수 제거
     filtered["pred"] = filtered["pred"].clip(lower=0)
 
-    # ----------------------------
-    # 표시용 컬럼
-    # ----------------------------
+    # 분 단위 표시
     filtered["실제"] = filtered["waiting_time"].round(2).astype(str) + "분"
     filtered["예측"] = filtered["pred"].round(2).astype(str) + "분"
 
-    # 정렬
+    # 정렬 (구역 순)
     filtered = filtered.sort_values("area")
 
     st.subheader(f"📊 {selected_date} / {selected_time}")
 
-    # ----------------------------
-    # 메인 테이블 (혼잡도 없음)
-    # ----------------------------
+    # 🔥 혼잡도 제거된 표
     st.dataframe(
         filtered[["area", "실제", "예측"]]
         .rename(columns={"area": "구역"}),
@@ -83,4 +79,3 @@ else:
             "pred": "예측"
         }),
         use_container_width=True
-    )
