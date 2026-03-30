@@ -20,15 +20,21 @@ DATA_PATH = "streamlit_service_data.csv"
 def load_data():
     df = pd.read_csv(DATA_PATH)
 
-    # 필수 컬럼 체크
-    required = ["time_index", "area", "waiting_time", "pred", "error", "abs_error"]
-    for col in required:
-        if col not in df.columns:
-            st.error(f"❌ 컬럼 없음: {col}")
-            st.stop()
-
     # Outside 제거
     df = df[df["area"] != "Outside"]
+
+    # 날짜 생성 (1440 = 하루)
+    df["date_idx"] = (df.index // 1440).astype(int)
+
+    date_map = {
+        0: "09.01",
+        1: "09.02",
+        2: "09.03",
+        3: "09.04",
+        4: "09.05"
+    }
+
+    df["date"] = df["date_idx"].map(date_map)
 
     return df
 
@@ -70,6 +76,10 @@ st.markdown("대기행렬이론 + XGBoost 기반 시계열 예측")
 # ================================
 st.sidebar.header("🔎 조회 설정")
 
+date_list = ["09.01", "09.02", "09.03", "09.04", "09.05"]
+
+selected_date = st.sidebar.selectbox("날짜 선택", date_list)
+
 time_index = st.sidebar.slider("시간 선택", 1, 1440, 600)
 
 areas = sorted(df["area"].unique())
@@ -79,15 +89,19 @@ selected_area = st.sidebar.selectbox("구역 선택", ["전체"] + areas)
 # 시간 표시
 # ================================
 time_str = minute_to_time(time_index)
-st.subheader(f"📍 선택 시간: {time_str}")
+st.subheader(f"📍 {selected_date} {time_str}")
 
 # ================================
 # 데이터 필터링
 # ================================
-filtered = df[df["time_index"] == time_index]
+filtered = df[
+    (df["time_index"] == time_index) &
+    (df["date"] == selected_date)
+]
 
-if selected_area != "전체":
-    filtered = filtered[filtered["area"] == selected_area]
+# 👉 모든 구역 강제 포함
+all_areas = sorted(df["area"].unique())
+filtered = filtered.set_index("area").reindex(all_areas).reset_index()
 
 # ================================
 # 요약 카드
@@ -139,6 +153,8 @@ c3.metric("최대 절대오차", f"{filtered['abs_error'].max():.2f}")
 # 혼잡도 표시
 # ================================
 def get_level(x):
+    if pd.isna(x):
+        return "-"
     if x < 10:
         return "원활"
     elif x < 20:
@@ -152,7 +168,10 @@ result_level = filtered.copy()
 result_level["혼잡도"] = result_level["pred"].apply(get_level)
 
 st.markdown("### 🔥 혼잡도 분포")
-st.dataframe(result_level[["area", "pred", "혼잡도"]].rename(columns={"area":"구역","pred":"예측"}))
+st.dataframe(result_level[["area", "pred", "혼잡도"]].rename(columns={
+    "area": "구역",
+    "pred": "예측"
+}))
 
 # ================================
 # 그래프
@@ -161,7 +180,11 @@ st.markdown("### 📈 시간별 변화")
 
 chart_area = st.selectbox("그래프 구역 선택", areas)
 
-chart_df = df[df["area"] == chart_area].copy()
+chart_df = df[
+    (df["area"] == chart_area) &
+    (df["date"] == selected_date)
+].copy()
+
 chart_df = chart_df.sort_values("time_index")
 
 chart_df["time"] = chart_df["time_index"].apply(minute_to_time)
